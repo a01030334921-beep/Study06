@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF 요약기</title>
+  <style>
+    /* =========================================================
+       0. GOOGLE FONT (Noto Sans KR)
+    ========================================================= */
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
+
+    /* =========================================================
+       1. RESET & BASE
+    ========================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      /* 색상 팔레트 */
+      --color-bg:           #f0f2f8;
+      --color-surface:      #ffffff;
+      --color-surface-sub:  #f8f9fc;
+      --color-border:       #e2e5ef;
+      --color-border-drag:  #6366f1;
+      --color-primary:      #6366f1;
+      --color-primary-h:    #4f46e5;
+      --color-primary-light:#eef0fd;
+      --color-text:         #1a1d2e;
+      --color-text-sub:     #6b7280;
+      --color-text-muted:   #9ca3af;
+      --color-error:        #dc2626;
+      --color-error-bg:     #fef2f2;
+      --color-warn:         #b45309;
+      --color-warn-bg:      #fffbeb;
+      --color-success-bg:   #f0fdf4;
+      --color-success:      #16a34a;
+
+      /* 간격 */
+      --radius-sm:   8px;
+      --radius:      14px;
+      --radius-lg:   18px;
+
+      /* 그림자 */
+      --shadow-sm:   0 1px 4px rgba(99, 102, 241, 0.06);
+      --shadow:      0 4px 20px rgba(99, 102, 241, 0.10);
+      --shadow-lg:   0 8px 32px rgba(0, 0, 0, 0.14);
+    }
+
+    body {
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px 88px;
+    }
+
+    /* =========================================================
+       2. LAYOUT
+    ========================================================= */
+    .app-wrapper {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* =========================================================
+       3. HEADER
+    ========================================================= */
+    .app-header {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 0 4px;
+    }
+
+    .app-header__icon {
+      font-size: 40px;
+      line-height: 1;
+      margin-bottom: 10px;
+      filter: drop-shadow(0 2px 6px rgba(99,102,241,0.25));
+    }
+
+    .app-header h1 {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--color-text);
+      letter-spacing: -0.5px;
+    }
+
+    .app-header__sub {
+      margin-top: 6px;
+      color: var(--color-text-sub);
+      font-size: 14px;
+      font-weight: 400;
+    }
+
+    /* =========================================================
+       4. CARD
+    ========================================================= */
+    .card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px 28px;
+    }
+
+    @media (max-width: 480px) {
+      .card {
+        padding: 20px 18px;
+      }
+    }
+
+    /* =========================================================
+       5. DROP ZONE
+    ========================================================= */
+    .drop-zone {
+      border: 2px dashed var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: 44px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+      position: relative;
+      user-select: none;
+      background: var(--color-surface-sub);
+    }
+
+    .drop-zone:hover {
+      border-color: var(--color-primary);
+      background: var(--color-primary-light);
+    }
+
+    .drop-zone.dragover {
+      border-color: var(--color-border-drag);
+      background: var(--color-primary-light);
+      transform: scale(1.01);
+    }
+
+    .drop-zone__icon {
+      font-size: 52px;
+      line-height: 1;
+      margin-bottom: 14px;
+      display: block;
+      transition: transform 0.2s;
+    }
+
+    .drop-zone:hover .drop-zone__icon,
+    .drop-zone.dragover .drop-zone__icon {
+      transform: translateY(-3px);
+    }
+
+    .drop-zone__title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    .drop-zone__sub {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--color-text-muted);
+    }
+
+    .drop-zone__btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 20px;
+      padding: 10px 22px;
+      background: var(--color-primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+    }
+
+    .drop-zone__btn:hover {
+      background: var(--color-primary-h);
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    /* =========================================================
+       6. PROGRESS
+    ========================================================= */
+    .progress-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 20px;
+      padding: 16px;
+      background: var(--color-primary-light);
+      border-radius: var(--radius-sm);
+    }
+
+    .progress-wrap.visible {
+      display: flex;
+    }
+
+    .progress-label-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--color-primary);
+      flex: 1;
+    }
+
+    .progress-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(99, 102, 241, 0.25);
+      border-top-color: var(--color-primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .progress-bar-track {
+      height: 5px;
+      background: rgba(99, 102, 241, 0.15);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--color-primary);
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+
+    /* =========================================================
+       7. ERROR / WARNING BANNER
+    ========================================================= */
+    .banner {
+      display: none;
+      border-radius: var(--radius-sm);
+      padding: 13px 16px 13px 42px;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.6;
+      position: relative;
+    }
+
+    .banner.visible {
+      display: block;
+    }
+
+    .banner::before {
+      content: '';
+      position: absolute;
+      left: 14px;
+      top: 14px;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .banner--error {
+      background: var(--color-error-bg);
+      color: var(--color-error);
+      border: 1px solid #fca5a5;
+    }
+
+    .banner--error::before {
+      content: '⚠️';
+    }
+
+    .banner--warn {
+      background: var(--color-warn-bg);
+      color: var(--color-warn);
+      border: 1px solid #fcd34d;
+    }
+
+    .banner--warn::before {
+      content: '📋';
+    }
+
+    /* =========================================================
+       8. RESULT PANEL
+    ========================================================= */
+    .result-panel {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .result-panel.visible {
+      display: flex;
+    }
+
+    .result-meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .meta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--color-surface-sub);
+      border: 1px solid var(--color-border);
+      border-radius: 99px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--color-text-sub);
+      font-weight: 500;
+    }
+
+    .meta-badge span.val {
+      color: var(--color-text);
+      font-weight: 700;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--color-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+    }
+
+    .text-preview {
+      background: var(--color-surface-sub);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      font-size: 13px;
+      line-height: 1.8;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #4b5563;
+    }
+
+    .text-preview::-webkit-scrollbar {
+      width: 4px;
+    }
+    .text-preview::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .text-preview::-webkit-scrollbar-thumb {
+      background: var(--color-border);
+      border-radius: 99px;
+    }
+
+    /* =========================================================
+       9. (예약)
+    ========================================================= */
+
+    /* =========================================================
+       10. FOOTER
+    ========================================================= */
+    .app-footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--color-text-muted);
+      line-height: 1.8;
+    }
+
+    /* =========================================================
+       11. SETTINGS BUTTON
+    ========================================================= */
+    .settings-btn {
+      position: absolute;
+      right: 0;
+      top: 8px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: 7px 11px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1;
+    }
+
+    .settings-btn:hover {
+      background: var(--color-primary-light);
+      border-color: var(--color-primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .settings-btn__label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-text-sub);
+    }
+
+    .api-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+      flex-shrink: 0;
+    }
+
+    .api-status-dot.connected {
+      background: #22c55e;
+    }
+
+    /* =========================================================
+       12. SETTINGS MODAL
+    ========================================================= */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 17, 35, 0.50);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--color-surface);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      padding: 32px 28px 28px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .modal__header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .modal__header-icon {
+      font-size: 24px;
+      line-height: 1;
+      margin-top: 1px;
+    }
+
+    .modal__title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .modal__desc {
+      font-size: 13px;
+      color: var(--color-text-sub);
+      line-height: 1.65;
+      padding: 12px 14px;
+      background: var(--color-surface-sub);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border);
+    }
+
+    .modal__label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--color-text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 7px;
+    }
+
+    .modal__input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--color-text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      font-family: 'SFMono-Regular', 'Consolas', monospace;
+      background: var(--color-surface-sub);
+    }
+
+    .modal__input:focus {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+      background: var(--color-surface);
+    }
+
+    .modal__actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      padding: 9px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s, box-shadow 0.15s;
+      font-family: inherit;
+    }
+
+    .btn--primary {
+      background: var(--color-primary);
+      color: #fff;
+    }
+
+    .btn--primary:hover {
+      background: var(--color-primary-h);
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.30);
+    }
+
+    .btn--secondary {
+      background: var(--color-surface-sub);
+      color: var(--color-text-sub);
+      border: 1px solid var(--color-border);
+    }
+
+    .btn--secondary:hover {
+      background: #e9ebf2;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* =========================================================
+       13. SUMMARY SECTION
+    ========================================================= */
+    .summary-section {
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .summary-section.visible {
+      display: flex;
+    }
+
+    .summary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .summary-header__left {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .summary-header__title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .summary-header__hint {
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+
+    .summarize-btn {
+      padding: 10px 22px;
+      background: var(--color-primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s, box-shadow 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+
+    .summarize-btn:hover:not(:disabled) {
+      background: var(--color-primary-h);
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+    }
+
+    .summarize-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 스피너 */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .summary-loading {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--color-primary);
+      padding: 14px 16px;
+      background: var(--color-primary-light);
+      border-radius: var(--radius-sm);
+    }
+
+    .summary-loading.visible {
+      display: flex;
+    }
+
+    .summary-loading .spinner {
+      border-color: rgba(99, 102, 241, 0.25);
+      border-top-color: var(--color-primary);
+    }
+
+    .summary-result-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .summary-result-wrap.visible {
+      display: flex;
+    }
+
+    .summary-result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 13px;
+      background: var(--color-surface-sub);
+      color: var(--color-text-sub);
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      font-family: inherit;
+    }
+
+    .copy-btn:hover {
+      background: #e9ebf2;
+      color: var(--color-text);
+    }
+
+    .copy-btn.copied {
+      background: var(--color-success-bg);
+      color: var(--color-success);
+      border-color: #86efac;
+    }
+
+    .summary-text-box {
+      background: var(--color-surface-sub);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      padding: 18px 20px;
+      font-size: 14px;
+      line-height: 2;
+      max-height: 380px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--color-text);
+    }
+
+    .summary-text-box::-webkit-scrollbar {
+      width: 4px;
+    }
+    .summary-text-box::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .summary-text-box::-webkit-scrollbar-thumb {
+      background: var(--color-border);
+      border-radius: 99px;
+    }
+
+    /* =========================================================
+       14. RESPONSIVE
+    ========================================================= */
+    @media (max-width: 480px) {
+      body {
+        padding: 28px 12px 72px;
+      }
+
+      .app-header h1 {
+        font-size: 22px;
+      }
+
+      .app-header__icon {
+        font-size: 34px;
+      }
+
+      .settings-btn__label {
+        display: none;
+      }
+
+      .drop-zone {
+        padding: 36px 16px;
+      }
+
+      .drop-zone__icon {
+        font-size: 42px;
+      }
+
+      .summary-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .summarize-btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- =====================================================
+     MARKUP
+===================================================== -->
+<div class="app-wrapper">
+
+  <!-- 헤더 -->
+  <header class="app-header">
+    <div class="app-header__icon">📄</div>
+    <h1>PDF 요약기</h1>
+    <p class="app-header__sub">PDF를 업로드하면 AI가 핵심 내용을 요약해 드립니다.</p>
+    <button class="settings-btn" id="settingsBtn" title="API 키 설정">
+      ⚙️
+      <span class="settings-btn__label">API 키</span>
+      <span class="api-status-dot" id="apiStatusDot"></span>
+    </button>
+  </header>
+
+  <!-- API 키 설정 모달 -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal__header">
+        <span class="modal__header-icon">🔑</span>
+        <div class="modal__title" id="modalTitle">OpenRouter API 키 설정</div>
+      </div>
+      <p class="modal__desc">
+        OpenRouter에서 발급받은 API 키를 입력하세요.<br>
+        키는 이 브라우저에만 저장되며, 외부 서버로 전송되지 않습니다.
+      </p>
+      <div>
+        <label class="modal__label" for="apiKeyInput">API 키</label>
+        <input
+          class="modal__input"
+          id="apiKeyInput"
+          type="password"
+          placeholder="sk-or-v1-..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+      <div class="modal__actions">
+        <button class="btn btn--secondary" id="modalCancelBtn">취소</button>
+        <button class="btn btn--primary" id="modalSaveBtn">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 업로드 카드 -->
+  <section class="card" id="uploadCard">
+    <div class="drop-zone" id="dropZone">
+      <span class="drop-zone__icon">📂</span>
+      <div class="drop-zone__title">PDF 파일을 여기에 끌어다 놓거나</div>
+      <div class="drop-zone__sub">PDF 형식만 지원 &nbsp;·&nbsp; 최대 20 MB</div>
+      <button class="drop-zone__btn" id="selectBtn">파일 직접 선택</button>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" />
+    </div>
+
+    <!-- 진행 표시 -->
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-label-row">
+        <div class="progress-spinner"></div>
+        <div class="progress-label" id="progressLabel">텍스트 추출 중...</div>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressBarFill"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 에러 배너 -->
+  <div class="banner banner--error" id="errorBanner"></div>
+
+  <!-- 경고 배너 (텍스트 절삭) -->
+  <div class="banner banner--warn" id="warnBanner"></div>
+
+  <!-- 결과 카드 -->
+  <section class="card result-panel" id="resultPanel">
+    <div class="result-meta" id="resultMeta"></div>
+
+    <div>
+      <div class="section-label">추출된 텍스트 미리보기</div>
+      <div class="text-preview" id="textPreview" aria-label="추출된 텍스트 미리보기"></div>
+    </div>
+  </section>
+
+  <!-- 요약 섹션 -->
+  <section class="card summary-section" id="summarySection">
+    <div class="summary-header">
+      <div class="summary-header__left">
+        <div class="summary-header__title">AI 요약</div>
+        <div class="summary-header__hint">PDF 텍스트를 AI가 핵심 내용으로 정리합니다</div>
+      </div>
+      <button class="summarize-btn" id="summarizeBtn" disabled>
+        ✨ 요약 시작
+      </button>
+    </div>
+
+    <!-- 로딩 -->
+    <div class="summary-loading" id="summaryLoading">
+      <div class="spinner"></div>
+      <span>AI가 내용을 분석하고 있습니다...</span>
+    </div>
+
+    <!-- 결과 -->
+    <div class="summary-result-wrap" id="summaryResultWrap">
+      <div class="summary-result-header">
+        <div class="section-label" style="margin-bottom:0">요약 결과</div>
+        <button class="copy-btn" id="copyBtn">복사</button>
+      </div>
+      <div class="summary-text-box" id="summaryTextBox"></div>
+    </div>
+  </section>
+
+  <!-- 푸터 -->
+  <footer class="app-footer">
+    PDF.js 4.4.168 &nbsp;·&nbsp; 브라우저에서 직접 실행 &nbsp;·&nbsp; 서버 불필요
+  </footer>
+
+</div><!-- /.app-wrapper -->
+
+
+<!-- =====================================================
+     SCRIPT  (ES Module)
+===================================================== -->
+<script type="module">
+
+  /* =========================================================
+     A. PDF.js 임포트
+  ========================================================= */
+  import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+
+
+  /* =========================================================
+     B. 상수
+  ========================================================= */
+  const MAX_FILE_BYTES  = 20 * 1024 * 1024;   // 20 MB
+  const MAX_TEXT_CHARS  = 12_000;              // API 전송 한도
+  const MIN_TEXT_CHARS  = 50;                  // 최소 유효 텍스트
+
+
+  /* =========================================================
+     C. DOM 참조
+  ========================================================= */
+  const dropZone       = document.getElementById('dropZone');
+  const fileInput      = document.getElementById('fileInput');
+  const selectBtn      = document.getElementById('selectBtn');
+  const progressWrap   = document.getElementById('progressWrap');
+  const progressLabel  = document.getElementById('progressLabel');
+  const progressFill   = document.getElementById('progressBarFill');
+  const errorBanner    = document.getElementById('errorBanner');
+  const warnBanner     = document.getElementById('warnBanner');
+  const resultPanel    = document.getElementById('resultPanel');
+  const resultMeta     = document.getElementById('resultMeta');
+  const textPreview    = document.getElementById('textPreview');
+
+
+  /* =========================================================
+     D. 상태 (다음 단계에서 참조할 전역 변수)
+  ========================================================= */
+
+  /**
+   * @type {string}
+   * 추출된 전체 원본 텍스트 (절삭 전).
+   * 다음 단계에서 API 전송 전 참조 가능.
+   */
+  let extractedRawText = '';
+
+  /**
+   * @type {string}
+   * API 전송용으로 절삭된 텍스트 (최대 MAX_TEXT_CHARS 자).
+   * 다음 단계에서 OpenRouter 요청 바디에 직접 사용.
+   */
+  let extractedText = '';
+
+  /**
+   * @type {number}
+   * 추출된 PDF 총 페이지 수.
+   */
+  let pdfPageCount = 0;
+
+  /**
+   * @type {string}
+   * 현재 업로드된 파일 이름.
+   */
+  let currentFileName = '';
+
+
+  /* =========================================================
+     E. 유틸리티 함수
+  ========================================================= */
+
+  /** 배너 초기화 */
+  function clearBanners() {
+    errorBanner.textContent = '';
+    errorBanner.classList.remove('visible');
+    warnBanner.textContent = '';
+    warnBanner.classList.remove('visible');
+  }
+
+  /** 에러 배너 표시 */
+  function showError(code, message) {
+    clearBanners();
+    errorBanner.textContent = message;
+    errorBanner.classList.add('visible');
+    console.error(`[${code}]`, message);
+  }
+
+  /** 경고 배너 표시 */
+  function showWarning(message) {
+    warnBanner.textContent = message;
+    warnBanner.classList.add('visible');
+  }
+
+  /** 결과 패널 초기화 */
+  function clearResult() {
+    resultPanel.classList.remove('visible');
+    resultMeta.innerHTML = '';
+    textPreview.textContent = '';
+  }
+
+  /** 진행 표시 업데이트 */
+  function setProgress(percent, label) {
+    progressFill.style.width = `${percent}%`;
+    progressLabel.textContent = label;
+  }
+
+  /** 진행 표시 on/off */
+  function toggleProgress(visible) {
+    progressWrap.classList.toggle('visible', visible);
+    dropZone.style.pointerEvents = visible ? 'none' : '';
+    dropZone.style.opacity       = visible ? '0.5' : '';
+  }
+
+  /** 숫자를 읽기 좋은 문자열로 (예: 12345 → 12,345) */
+  function formatNumber(n) {
+    return n.toLocaleString('ko-KR');
+  }
+
+  /** 바이트를 MB 문자열로 */
+  function formatBytes(bytes) {
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+
+  /* =========================================================
+     F. 핵심 비즈니스 로직
+  ========================================================= */
+
+  /**
+   * PDF 파일 유효성 검사
+   * @param {File} file
+   * @returns {{ ok: boolean, code?: string, message?: string }}
+   */
+  function validateFile(file) {
+    const isPdf = file.type === 'application/pdf' ||
+                  file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      return { ok: false, code: 'E-02', message: 'PDF 파일만 업로드할 수 있습니다.' };
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      return {
+        ok: false,
+        code: 'E-03',
+        message: `파일 크기가 너무 큽니다. (${formatBytes(file.size)} / 최대 20 MB)`,
+      };
+    }
+    return { ok: true };
+  }
+
+
+  /**
+   * PDF.js로 텍스트 추출
+   * @param {ArrayBuffer} arrayBuffer
+   * @returns {Promise<{ text: string, pageCount: number }>}
+   */
+  async function extractTextFromPdf(arrayBuffer) {
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    const pdf = await loadingTask.promise;
+
+    const pageCount = pdf.numPages;
+    const pageTexts = [];
+
+    for (let i = 1; i <= pageCount; i++) {
+      // 진행률 갱신 (10 % ~ 90 % 구간 사용)
+      const pct = Math.round(10 + ((i - 1) / pageCount) * 80);
+      setProgress(pct, `텍스트 추출 중... (${i} / ${pageCount} 페이지)`);
+
+      const page    = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const pageStr = content.items.map(item => item.str).join(' ');
+      pageTexts.push(pageStr);
+    }
+
+    const fullText = pageTexts.join('\n').replace(/\s{3,}/g, '  ').trim();
+    return { text: fullText, pageCount };
+  }
+
+
+  /**
+   * 파일 처리 진입점 — 유효성 검사 → 추출 → 결과 표시
+   * @param {File} file
+   */
+  async function handleFile(file) {
+    // 이전 상태 초기화
+    clearBanners();
+    clearResult();
+    extractedRawText = '';
+    extractedText    = '';
+    pdfPageCount     = 0;
+    currentFileName  = file.name;
+
+    // 유효성 검사
+    const validation = validateFile(file);
+    if (!validation.ok) {
+      showError(validation.code, validation.message);
+      return;
+    }
+
+    // 진행 표시 시작
+    toggleProgress(true);
+    setProgress(5, 'PDF 읽는 중...');
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+
+      setProgress(10, '텍스트 추출 시작...');
+      const { text, pageCount } = await extractTextFromPdf(arrayBuffer);
+
+      setProgress(95, '결과 처리 중...');
+
+      // E-05: 텍스트 없음
+      if (text.length < MIN_TEXT_CHARS) {
+        showError(
+          'E-05',
+          '추출된 텍스트가 너무 짧습니다. 이미지 기반 PDF이거나 텍스트가 없는 파일일 수 있습니다. ' +
+          '(최소 50자 필요)'
+        );
+        return;
+      }
+
+      // 상태 저장
+      extractedRawText = text;
+      pdfPageCount     = pageCount;
+
+      // 텍스트 절삭
+      let wasTruncated = false;
+      if (text.length > MAX_TEXT_CHARS) {
+        extractedText = text.slice(0, MAX_TEXT_CHARS);
+        wasTruncated  = true;
+      } else {
+        extractedText = text;
+      }
+
+      setProgress(100, '완료');
+
+      // 경고 배너
+      if (wasTruncated) {
+        showWarning(
+          `텍스트가 너무 길어 앞 ${formatNumber(MAX_TEXT_CHARS)}자만 AI에 전달됩니다. ` +
+          `(전체 ${formatNumber(text.length)}자)`
+        );
+      }
+
+      // 결과 표시
+      renderResult(file, pageCount, text.length, wasTruncated);
+
+    } catch (err) {
+      console.error('[PDF 추출 오류]', err);
+      showError('E-04', 'PDF 텍스트 추출에 실패했습니다. 파일이 손상되었거나 암호화되어 있을 수 있습니다.');
+    } finally {
+      toggleProgress(false);
+    }
+  }
+
+
+  /**
+   * 결과 패널 렌더링
+   * @param {File}    file
+   * @param {number}  pageCount
+   * @param {number}  charCount
+   * @param {boolean} wasTruncated
+   */
+  function renderResult(file, pageCount, charCount, wasTruncated) {
+    // 메타 배지
+    const badges = [
+      { label: '파일',   value: file.name },
+      { label: '크기',   value: formatBytes(file.size) },
+      { label: '페이지', value: `${formatNumber(pageCount)}p` },
+      { label: '글자 수', value: formatNumber(charCount) + (wasTruncated ? ` (절삭: ${formatNumber(MAX_TEXT_CHARS)})` : '') },
+    ];
+
+    resultMeta.innerHTML = badges
+      .map(b => `<div class="meta-badge">${b.label}&nbsp;<span class="val">${b.value}</span></div>`)
+      .join('');
+
+    // 텍스트 미리보기 (최대 1,000자만 표시)
+    const PREVIEW_LIMIT = 1_000;
+    const preview = extractedText.length > PREVIEW_LIMIT
+      ? extractedText.slice(0, PREVIEW_LIMIT) + '\n\n... (이하 생략)'
+      : extractedText;
+
+    textPreview.textContent = preview;
+    resultPanel.classList.add('visible');
+  }
+
+
+  /* =========================================================
+     G. 이벤트 바인딩
+  ========================================================= */
+
+  // 파일 선택 버튼 클릭
+  selectBtn.addEventListener('click', () => fileInput.click());
+
+  // 드롭존 클릭 (버튼 외 영역)
+  dropZone.addEventListener('click', (e) => {
+    if (e.target !== selectBtn) fileInput.click();
+  });
+
+  // 파일 input 변경
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
+    fileInput.value = '';   // 동일 파일 재선택 허용
+  });
+
+  // 드래그 오버
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  });
+
+  // 드래그 떠남
+  dropZone.addEventListener('dragleave', (e) => {
+    // 자식 요소로 이동 시 오발사 방지
+    if (!dropZone.contains(e.relatedTarget)) {
+      dropZone.classList.remove('dragover');
+    }
+  });
+
+  // 드롭
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+
+  /* =========================================================
+     H. 다음 단계에서 사용할 공개 인터페이스
+     (module scope이므로, 다음 단계 코드가 같은 <script type="module">
+      블록에 추가될 경우 아래 변수/함수를 그대로 참조할 수 있습니다.
+      별도 모듈로 분리 시 export 처리가 필요합니다.)
+
+     - extractedText    : API 전송용 최종 텍스트 (12,000자 한도)
+     - extractedRawText : 절삭 전 원본 전체 텍스트
+     - pdfPageCount     : 총 페이지 수
+     - currentFileName  : 파일 이름
+     - showError(code, message) : 에러 배너 표시
+     - showWarning(message)     : 경고 배너 표시
+  ========================================================= */
+
+
+  /* =========================================================
+     I. API 키 설정 모달
+  ========================================================= */
+  const STORAGE_KEY      = 'openrouter_api_key';
+  const settingsBtn      = document.getElementById('settingsBtn');
+  const apiStatusDot     = document.getElementById('apiStatusDot');
+  const modalBackdrop    = document.getElementById('modalBackdrop');
+  const apiKeyInput      = document.getElementById('apiKeyInput');
+  const modalCancelBtn   = document.getElementById('modalCancelBtn');
+  const modalSaveBtn     = document.getElementById('modalSaveBtn');
+
+  /** localStorage에서 API 키 읽기 */
+  function getApiKey() {
+    return localStorage.getItem(STORAGE_KEY) || '';
+  }
+
+  /** API 키 상태에 따라 설정 버튼의 점 색상 갱신 */
+  function refreshStatusDot() {
+    const hasKey = getApiKey().trim().length > 0;
+    apiStatusDot.classList.toggle('connected', hasKey);
+  }
+
+  /** 모달 열기 */
+  function openModal() {
+    apiKeyInput.value = getApiKey();
+    modalBackdrop.classList.add('visible');
+    apiKeyInput.focus();
+  }
+
+  /** 모달 닫기 */
+  function closeModal() {
+    modalBackdrop.classList.remove('visible');
+  }
+
+  /** API 키 저장 */
+  function saveApiKey() {
+    const key = apiKeyInput.value.trim();
+    if (key) {
+      localStorage.setItem(STORAGE_KEY, key);
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+    refreshStatusDot();
+    closeModal();
+  }
+
+  // 설정 버튼 클릭
+  settingsBtn.addEventListener('click', openModal);
+
+  // 저장 버튼
+  modalSaveBtn.addEventListener('click', saveApiKey);
+
+  // 취소 버튼
+  modalCancelBtn.addEventListener('click', closeModal);
+
+  // Enter 키로 저장
+  apiKeyInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveApiKey();
+    if (e.key === 'Escape') closeModal();
+  });
+
+  // 백드롭 클릭으로 닫기
+  modalBackdrop.addEventListener('click', (e) => {
+    if (e.target === modalBackdrop) closeModal();
+  });
+
+  // 앱 로드 시 초기화
+  refreshStatusDot();
+  if (!getApiKey()) {
+    openModal();
+  }
+
+
+  /* =========================================================
+     J. 요약 섹션 DOM 참조
+  ========================================================= */
+  const summarySection    = document.getElementById('summarySection');
+  const summarizeBtn      = document.getElementById('summarizeBtn');
+  const summaryLoading    = document.getElementById('summaryLoading');
+  const summaryResultWrap = document.getElementById('summaryResultWrap');
+  const summaryTextBox    = document.getElementById('summaryTextBox');
+  const copyBtn           = document.getElementById('copyBtn');
+
+  // 요약 섹션은 항상 표시 (버튼은 파일 추출 전 disabled)
+  summarySection.classList.add('visible');
+
+
+  /* =========================================================
+     K. 추출 완료 시 요약 버튼 활성화 훅
+        renderResult 호출 후 summarizeBtn 활성화
+  ========================================================= */
+  // resultPanel visible 변경 시 버튼 활성화/비활성화
+  const _patchRenderResult = () => {
+    summarizeBtn.disabled = false;
+    // 이전 요약 결과 초기화
+    summaryResultWrap.classList.remove('visible');
+    summaryTextBox.textContent = '';
+    summaryLoading.classList.remove('visible');
+  };
+
+  // fileInput change / drop 이벤트가 handleFile → renderResult 를 호출하므로
+  // resultPanel이 visible 해지는 시점을 MutationObserver로 감지
+  new MutationObserver(() => {
+    if (resultPanel.classList.contains('visible')) {
+      _patchRenderResult();
+    } else {
+      summarizeBtn.disabled = true;
+    }
+  }).observe(resultPanel, { attributes: true, attributeFilter: ['class'] });
+
+
+  /* =========================================================
+     L. OpenRouter API 호출
+  ========================================================= */
+  const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+  const MODEL               = 'deepseek/deepseek-chat-v3-0324:free';
+  const API_TIMEOUT_MS      = 30_000;
+
+  /**
+   * OpenRouter에 요약 요청
+   * @param {string} text  - extractedText
+   * @returns {Promise<string>} - 요약 결과 텍스트
+   */
+  async function requestSummary(text) {
+    const apiKey = getApiKey().trim();
+    if (!apiKey) {
+      throw Object.assign(new Error('no_key'), { type: 'no_key' });
+    }
+
+    const controller = new AbortController();
+    const timeoutId  = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+
+    let response;
+    try {
+      response = await fetch(OPENROUTER_ENDPOINT, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type':  'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+          'HTTP-Referer':  'http://localhost:3000',
+          'X-Title':       'PDF AI 요약기',
+        },
+        body: JSON.stringify({
+          model:      MODEL,
+          max_tokens: 1024,
+          temperature: 0.3,
+          messages: [
+            {
+              role: 'system',
+              content: '당신은 문서 요약 전문가입니다. 제공된 텍스트를 핵심 내용 위주로 명확하고 간결하게 한국어로 요약해주세요.',
+            },
+            {
+              role: 'user',
+              content: `다음 PDF 문서를 요약해주세요:\n\n${text}`,
+            },
+          ],
+        }),
+      });
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        throw Object.assign(new Error('timeout'), { type: 'timeout' });
+      }
+      throw Object.assign(new Error('network'), { type: 'network' });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (!response.ok) {
+      const status = response.status;
+      if (status === 401) throw Object.assign(new Error('unauthorized'),  { type: '401' });
+      if (status === 429) throw Object.assign(new Error('rate_limit'),    { type: '429' });
+      if (status >= 500)  throw Object.assign(new Error('server_error'),  { type: '5xx' });
+      throw Object.assign(new Error(`http_${status}`), { type: 'unknown' });
+    }
+
+    const data = await response.json();
+    const summary = data?.choices?.[0]?.message?.content ?? '';
+    if (!summary) throw Object.assign(new Error('empty_response'), { type: 'empty' });
+
+    return summary;
+  }
+
+
+  /* =========================================================
+     M. 요약 버튼 클릭 핸들러
+  ========================================================= */
+  summarizeBtn.addEventListener('click', async () => {
+    clearBanners();
+
+    // API 키 없음
+    if (!getApiKey().trim()) {
+      showError('E-01', 'API 키가 설정되지 않았습니다. ⚙️ 버튼에서 입력해주세요.');
+      return;
+    }
+
+    // 텍스트 없음 (방어 코드)
+    if (!extractedText) {
+      showError('E-05', '추출된 텍스트가 없습니다. PDF 파일을 먼저 업로드해주세요.');
+      return;
+    }
+
+    // UI: 로딩 시작
+    summarizeBtn.disabled = true;
+    summaryLoading.classList.add('visible');
+    summaryResultWrap.classList.remove('visible');
+    summaryTextBox.textContent = '';
+
+    try {
+      const summary = await requestSummary(extractedText);
+
+      // 결과 표시
+      summaryTextBox.textContent = summary;
+      summaryResultWrap.classList.add('visible');
+
+    } catch (err) {
+      const type = err.type || 'unknown';
+      const messages = {
+        'no_key':   'API 키가 설정되지 않았습니다. ⚙️ 버튼에서 입력해주세요.',
+        '401':      'API 키가 올바르지 않습니다. ⚙️ 버튼에서 확인해주세요.',
+        '429':      '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.',
+        '5xx':      'AI 서버에 일시적인 문제가 있습니다. 잠시 후 다시 시도해주세요.',
+        'timeout':  '네트워크 연결을 확인하거나 잠시 후 다시 시도해주세요.',
+        'network':  '네트워크 연결을 확인하거나 잠시 후 다시 시도해주세요.',
+        'empty':    'AI 응답이 비어 있습니다. 잠시 후 다시 시도해주세요.',
+        'unknown':  '알 수 없는 오류가 발생했습니다. 잠시 후 다시 시도해주세요.',
+      };
+      const code = {
+        'no_key':  'E-01',
+        '401':     'E-06',
+        '429':     'E-07',
+        '5xx':     'E-08',
+        'timeout': 'E-09',
+        'network': 'E-09',
+        'empty':   'E-10',
+        'unknown': 'E-10',
+      }[type] || 'E-10';
+      showError(code, messages[type] || messages['unknown']);
+      console.error('[요약 오류]', err);
+
+    } finally {
+      summaryLoading.classList.remove('visible');
+      // resultPanel이 visible 상태일 때만 버튼 재활성화
+      // (처리 도중 파일이 초기화됐거나 에러로 결과가 사라진 경우 비활성 유지)
+      summarizeBtn.disabled = !resultPanel.classList.contains('visible');
+    }
+  });
+
+
+  /* =========================================================
+     N. 복사 버튼
+  ========================================================= */
+  copyBtn.addEventListener('click', async () => {
+    const text = summaryTextBox.textContent;
+    if (!text) return;
+
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // fallback: execCommand
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity  = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    copyBtn.textContent = '복사됨!';
+    copyBtn.classList.add('copied');
+    setTimeout(() => {
+      copyBtn.textContent = '복사';
+      copyBtn.classList.remove('copied');
+    }, 2000);
+  });
+
+</script>
+</body>
+</html>
