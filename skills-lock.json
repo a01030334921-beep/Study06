@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "vibeindex": {
+      "source": "vibeindex/skills",
+      "sourceType": "github",
+      "skillPath": "skills/vibeindex/SKILL.md",
+      "computedHash": "4933699caac1ebc9ef4c9b6fddf3654b8ae25b707439a59c382acae6ed350c23"
+    }
+  }
+}
