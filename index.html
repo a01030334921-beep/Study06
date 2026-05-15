@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 공감 다이어리</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Nanum+Gothic:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cream: #FDF6EC;
+      --caramel: #C8997A;
+      --caramel-dark: #A07858;
+      --brown: #4A3728;
+      --brown-light: #7A5C48;
+      --brown-muted: #9C7B6A;
+      --card-bg: #FFFAF3;
+      --margin-line: #E8A89C;
+      --shadow: rgba(74, 55, 40, 0.12);
+      --shadow-hover: rgba(74, 55, 40, 0.2);
+    }
+
+    html { font-size: 16px; scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--cream);
+      background-image:
+        radial-gradient(ellipse at 20% 20%, rgba(200, 153, 122, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(160, 120, 88, 0.06) 0%, transparent 50%);
+      color: var(--brown);
+      font-family: 'Nanum Gothic', sans-serif;
+      min-height: 100vh;
+      padding: 24px 16px 100px;
+    }
+
+    .container { max-width: 680px; margin: 0 auto; }
+
+    .header { text-align: center; padding: 32px 0 28px; }
+    .header-icon { font-size: 2.4rem; margin-bottom: 8px; display: block; filter: drop-shadow(0 2px 4px rgba(200, 153, 122, 0.4)); }
+    .header h1 { font-family: 'Nanum Myeongjo', serif; font-size: 2rem; font-weight: 800; color: var(--brown); letter-spacing: -0.5px; line-height: 1.2; }
+    .header-date { margin-top: 8px; font-family: 'Nanum Gothic', sans-serif; font-size: 0.85rem; color: var(--brown-muted); letter-spacing: 0.5px; }
+    .header-divider { width: 48px; height: 2px; background: linear-gradient(90deg, var(--caramel), var(--caramel-dark)); border-radius: 2px; margin: 14px auto 0; opacity: 0.6; }
+
+    .diary-card { background: var(--card-bg); border-radius: 20px; box-shadow: 0 4px 20px var(--shadow), 0 1px 4px rgba(74, 55, 40, 0.06); overflow: hidden; position: relative; margin-bottom: 16px; }
+    .diary-card::before { content: ''; position: absolute; left: 52px; top: 0; bottom: 0; width: 1.5px; background: linear-gradient(180deg, transparent 0%, var(--margin-line) 8%, var(--margin-line) 92%, transparent 100%); opacity: 0.45; pointer-events: none; z-index: 1; }
+    .diary-card-inner { padding: 28px 28px 20px 68px; }
+    .diary-label { font-family: 'Nanum Myeongjo', serif; font-size: 1rem; font-weight: 700; color: var(--caramel-dark); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .diary-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--caramel), transparent); opacity: 0.3; }
+
+    #diaryInput { width: 100%; min-height: 200px; border: none; outline: none; resize: none; background: transparent; font-family: 'Nanum Myeongjo', serif; font-size: 1rem; line-height: 1.9; color: var(--brown); caret-color: var(--caramel); padding: 0; }
+    #diaryInput::placeholder { color: var(--brown-muted); opacity: 0.55; font-style: italic; }
+
+    .char-counter { text-align: right; font-size: 0.78rem; color: var(--brown-muted); padding: 10px 28px 18px 68px; border-top: 1px solid rgba(200, 153, 122, 0.15); opacity: 0.8; }
+    #charCount { color: var(--caramel-dark); font-weight: 700; transition: color 0.2s; }
+    #charCount.near-limit { color: #C07050; }
+
+    #submitBtn { width: 100%; padding: 16px 24px; background: linear-gradient(135deg, var(--caramel) 0%, var(--caramel-dark) 100%); color: #FFFAF3; border: none; border-radius: 16px; font-family: 'Nanum Gothic', sans-serif; font-size: 1rem; font-weight: 700; letter-spacing: 0.3px; cursor: pointer; box-shadow: 0 4px 16px rgba(200, 153, 122, 0.35), 0 1px 4px rgba(74, 55, 40, 0.12); transition: transform 0.2s ease, box-shadow 0.2s ease; position: relative; overflow: hidden; margin-bottom: 20px; }
+    #submitBtn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 60%); pointer-events: none; }
+    #submitBtn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(200, 153, 122, 0.45), 0 2px 6px rgba(74, 55, 40, 0.15); }
+    #submitBtn:active:not(:disabled) { transform: translateY(0); box-shadow: 0 2px 8px rgba(200, 153, 122, 0.3); }
+    #submitBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    #loading { display: none; text-align: center; padding: 32px 20px; animation: fadeIn 0.3s ease; }
+    #loading.show { display: block; }
+    .loading-dots { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
+    .dot { width: 10px; height: 10px; background: var(--caramel); border-radius: 50%; animation: bounce 1.4s infinite ease-in-out; }
+    .dot:nth-child(1) { animation-delay: 0s; }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%, 80%, 100% { transform: translateY(0) scale(1); opacity: 0.5; } 40% { transform: translateY(-12px) scale(1.1); opacity: 1; } }
+    .loading-text { font-family: 'Nanum Myeongjo', serif; font-size: 0.95rem; color: var(--brown-muted); font-style: italic; }
+
+    #errorMessage { display: none; background: #FFF5F5; border: 1.5px solid #F0B8B8; border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; color: #8B4040; font-size: 0.88rem; line-height: 1.6; animation: fadeIn 0.3s ease; }
+    #errorMessage.show { display: flex; align-items: flex-start; gap: 10px; }
+    .error-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+
+    #aiResponse { display: none; background: var(--card-bg); border-radius: 20px; box-shadow: 0 4px 24px var(--shadow), 0 1px 4px rgba(74, 55, 40, 0.06); padding: 28px; margin-bottom: 20px; position: relative; overflow: hidden; }
+    #aiResponse::before { content: '\201C'; position: absolute; top: -8px; left: 20px; font-family: 'Nanum Myeongjo', serif; font-size: 7rem; color: var(--caramel); opacity: 0.08; line-height: 1; pointer-events: none; user-select: none; }
+    #aiResponse.show { display: block; animation: fadeInUp 0.5s ease forwards; }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .emotion-row { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+    .emotion-badge { display: flex; align-items: center; gap: 8px; background: linear-gradient(135deg, rgba(200, 153, 122, 0.15), rgba(200, 153, 122, 0.08)); border: 1px solid rgba(200, 153, 122, 0.3); border-radius: 50px; padding: 6px 14px 6px 10px; }
+    #emotionEmoji { font-size: 1.3rem; line-height: 1; }
+    #emotionLabel { font-family: 'Nanum Gothic', sans-serif; font-size: 0.85rem; font-weight: 700; color: var(--caramel-dark); }
+    .intensity-dots { display: flex; gap: 5px; align-items: center; }
+    .intensity-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(200, 153, 122, 0.2); border: 1.5px solid rgba(200, 153, 122, 0.3); transition: all 0.3s ease; }
+    .intensity-dot.filled { background: var(--caramel); border-color: var(--caramel-dark); box-shadow: 0 0 4px rgba(200, 153, 122, 0.4); }
+
+    .ai-analysis { font-family: 'Nanum Myeongjo', serif; font-size: 0.88rem; color: var(--brown-muted); font-style: italic; margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px dashed rgba(200, 153, 122, 0.25); line-height: 1.7; }
+    .ai-message-body { font-family: 'Nanum Myeongjo', serif; font-size: 1.05rem; line-height: 1.95; color: var(--brown); margin-bottom: 22px; white-space: pre-wrap; }
+    .ai-signature { text-align: right; font-family: 'Nanum Myeongjo', serif; font-size: 0.88rem; color: var(--caramel-dark); font-style: italic; opacity: 0.8; }
+
+    #entriesSection { display: none; margin-bottom: 20px; }
+    #entriesSection.show { display: block; animation: fadeIn 0.4s ease; }
+    .entries-title { font-family: 'Nanum Myeongjo', serif; font-size: 1.1rem; font-weight: 700; color: var(--brown); margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+    .entries-title::before { content: '📖'; font-size: 1.1rem; }
+    .entries-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(200, 153, 122, 0.4), transparent); }
+    #entriesList { display: flex; flex-direction: column; gap: 10px; }
+    .entry-item { background: var(--card-bg); border-radius: 14px; padding: 14px 18px; box-shadow: 0 2px 10px var(--shadow); display: flex; align-items: flex-start; gap: 12px; transition: transform 0.2s ease, box-shadow 0.2s ease; border: 1px solid rgba(200, 153, 122, 0.1); }
+    .entry-item:hover { transform: translateY(-2px); box-shadow: 0 6px 18px var(--shadow-hover); border-color: rgba(200, 153, 122, 0.25); }
+    .entry-emoji { font-size: 1.4rem; flex-shrink: 0; margin-top: 1px; }
+    .entry-content { flex: 1; min-width: 0; }
+    .entry-date { font-size: 0.75rem; color: var(--brown-muted); font-family: 'Nanum Gothic', sans-serif; margin-bottom: 4px; }
+    .entry-text { font-family: 'Nanum Myeongjo', serif; font-size: 0.92rem; color: var(--brown); line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .entry-emotion-tag { font-size: 0.72rem; font-family: 'Nanum Gothic', sans-serif; color: var(--caramel-dark); background: rgba(200, 153, 122, 0.12); border-radius: 20px; padding: 2px 8px; flex-shrink: 0; align-self: center; white-space: nowrap; }
+
+    .settings-btn { position: fixed; bottom: 28px; right: 24px; width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, var(--caramel), var(--caramel-dark)); border: none; color: #FFFAF3; font-size: 1.3rem; cursor: pointer; box-shadow: 0 4px 16px rgba(200, 153, 122, 0.45), 0 1px 4px rgba(74, 55, 40, 0.15); transition: transform 0.2s ease, box-shadow 0.2s ease; display: flex; align-items: center; justify-content: center; z-index: 100; }
+    .settings-btn:hover { transform: rotate(30deg) scale(1.08); box-shadow: 0 8px 24px rgba(200, 153, 122, 0.5); }
+
+    #modalOverlay { display: none; position: fixed; inset: 0; background: rgba(74, 55, 40, 0.45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 200; align-items: center; justify-content: center; padding: 24px; }
+    #modalOverlay.show { display: flex; animation: fadeIn 0.25s ease; }
+    .modal-card { background: var(--card-bg); border-radius: 20px; padding: 32px 28px 28px; width: 100%; max-width: 420px; box-shadow: 0 20px 60px rgba(74, 55, 40, 0.25), 0 4px 16px rgba(74, 55, 40, 0.1); animation: fadeInUp 0.35s ease; }
+    .modal-title { font-family: 'Nanum Myeongjo', serif; font-size: 1.25rem; font-weight: 700; color: var(--brown); margin-bottom: 10px; }
+    .modal-desc { font-size: 0.85rem; color: var(--brown-muted); line-height: 1.7; margin-bottom: 22px; }
+    .modal-label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--caramel-dark); margin-bottom: 8px; font-family: 'Nanum Gothic', sans-serif; letter-spacing: 0.3px; }
+    #apiKeyInput { width: 100%; padding: 12px 16px; border: 1.5px solid rgba(200, 153, 122, 0.35); border-radius: 12px; background: var(--cream); font-family: 'Nanum Gothic', sans-serif; font-size: 0.9rem; color: var(--brown); outline: none; transition: border-color 0.2s ease, box-shadow 0.2s ease; margin-bottom: 6px; letter-spacing: 1px; }
+    #apiKeyInput:focus { border-color: var(--caramel); box-shadow: 0 0 0 3px rgba(200, 153, 122, 0.15); }
+    #apiKeyInput.error { border-color: #F0B8B8; box-shadow: 0 0 0 3px rgba(240, 184, 184, 0.2); }
+    #apiKeyInput::placeholder { color: var(--brown-muted); opacity: 0.5; letter-spacing: 0; }
+    .modal-hint { font-size: 0.75rem; color: var(--brown-muted); margin-bottom: 24px; opacity: 0.8; }
+    .modal-actions { display: flex; gap: 10px; }
+    .btn-save { flex: 1; padding: 12px; background: linear-gradient(135deg, var(--caramel), var(--caramel-dark)); color: #FFFAF3; border: none; border-radius: 12px; font-family: 'Nanum Gothic', sans-serif; font-size: 0.92rem; font-weight: 700; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; box-shadow: 0 3px 12px rgba(200, 153, 122, 0.35); }
+    .btn-save:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(200, 153, 122, 0.45); }
+    .btn-cancel { padding: 12px 18px; background: rgba(200, 153, 122, 0.12); color: var(--brown-muted); border: 1.5px solid rgba(200, 153, 122, 0.2); border-radius: 12px; font-family: 'Nanum Gothic', sans-serif; font-size: 0.92rem; font-weight: 700; cursor: pointer; transition: background 0.2s ease, color 0.2s ease; }
+    .btn-cancel:hover { background: rgba(200, 153, 122, 0.2); color: var(--brown); }
+
+    @media (max-width: 480px) {
+      body { padding: 16px 12px 90px; }
+      .header h1 { font-size: 1.6rem; }
+      .diary-card-inner { padding: 22px 20px 16px 56px; }
+      .diary-card::before { left: 44px; }
+      .char-counter { padding: 10px 20px 14px 56px; }
+      #aiResponse { padding: 22px 20px; }
+      .modal-card { padding: 24px 20px 22px; }
+      .settings-btn { bottom: 20px; right: 16px; width: 48px; height: 48px; font-size: 1.15rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <span class="header-icon">📔</span>
+      <h1>AI 공감 다이어리</h1>
+      <p class="header-date" id="dateDisplay"></p>
+      <div class="header-divider"></div>
+    </header>
+
+    <div class="diary-card">
+      <div class="diary-card-inner">
+        <div class="diary-label">오늘의 이야기</div>
+        <textarea id="diaryInput" placeholder="오늘 하루 어떠셨나요? 마음속에 담아두었던 이야기를 자유롭게 적어보세요. 기쁜 일, 슬픈 일, 아니면 그냥 지나친 작은 순간들도 좋아요..." maxlength="500" rows="8"></textarea>
+      </div>
+      <div class="char-counter"><span id="charCount">0</span> / 500</div>
+    </div>
+
+    <button id="submitBtn">AI에게 마음 전하기 ✉️</button>
+
+    <div id="loading">
+      <div class="loading-dots">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+      </div>
+      <p class="loading-text">AI가 당신의 마음을 읽고 있어요...</p>
+    </div>
+
+    <div id="errorMessage">
+      <span class="error-icon">⚠️</span>
+      <span id="errorText">오류가 발생했습니다.</span>
+    </div>
+
+    <div id="aiResponse">
+      <div class="emotion-row">
+        <div class="emotion-badge">
+          <span id="emotionEmoji">💭</span>
+          <span id="emotionLabel">감정 분석 중</span>
+        </div>
+        <div class="intensity-dots" id="emotionIntensity">
+          <div class="intensity-dot"></div><div class="intensity-dot"></div>
+          <div class="intensity-dot"></div><div class="intensity-dot"></div>
+          <div class="intensity-dot"></div>
+        </div>
+      </div>
+      <p class="ai-analysis" id="aiAnalysis"></p>
+      <div class="ai-message-body" id="aiMessage"></div>
+      <p class="ai-signature">— 당신의 AI 친구로부터 💌</p>
+    </div>
+
+    <div id="entriesSection">
+      <h2 class="entries-title">지난 이야기들</h2>
+      <div id="entriesList"></div>
+    </div>
+  </div>
+
+  <button class="settings-btn" onclick="openSettings()" title="API 키 설정">⚙️</button>
+
+  <div id="modalOverlay" onclick="handleOverlayClick(event)">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <h2 class="modal-title">🔑 Anthropic API 키 설정</h2>
+      <p class="modal-desc">
+        Anthropic API 키를 입력해 주세요.<br>
+        키는 이 브라우저에만 안전하게 저장됩니다.
+      </p>
+      <label class="modal-label" for="apiKeyInput">API 키</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter') saveApiKey()">
+      <p class="modal-hint">🔒 입력하신 키는 이 브라우저에만 저장되며 외부로 전송되지 않습니다.<br>API 키는 <a href="https://console.anthropic.com" target="_blank" style="color: var(--caramel-dark);">console.anthropic.com</a>에서 발급받을 수 있습니다.</p>
+      <div class="modal-actions">
+        <button class="btn-save" onclick="saveApiKey()">저장하기</button>
+        <button class="btn-cancel" onclick="closeSettings()">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_ENDPOINT = 'https://api.anthropic.com/v1/messages';
+    const API_MODEL = 'claude-haiku-4-5-20251001';
+    const STORAGE_KEY_API = 'ai_diary_anthropic_key';
+    const STORAGE_KEY_ENTRIES = 'ai_diary_entries';
+    const MAX_ENTRIES = 30;
+
+    function _lsGet(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
+    function _lsSet(key, val) { try { localStorage.setItem(key, val); } catch (_) {} }
+
+    function getApiKey() { return _lsGet(STORAGE_KEY_API) || ''; }
+
+    function getEntries() {
+      try { const raw = localStorage.getItem(STORAGE_KEY_ENTRIES); return raw ? JSON.parse(raw) : []; }
+      catch (e) { return []; }
+    }
+
+    function persistEntry(text, result) {
+      const entries = getEntries();
+      entries.unshift({ id: Date.now(), date: new Date().toISOString(), text, result });
+      if (entries.length > MAX_ENTRIES) entries.splice(MAX_ENTRIES);
+      localStorage.setItem(STORAGE_KEY_ENTRIES, JSON.stringify(entries));
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.appendChild(document.createTextNode(String(text)));
+      return div.innerHTML;
+    }
+
+    function parseJsonFromResponse(content) {
+      const match = content.match(/\{[\s\S]*\}/);
+      if (!match) throw new Error('AI 응답에서 JSON 데이터를 찾을 수 없습니다.');
+      try { return JSON.parse(match[0]); }
+      catch (e) { throw new Error('AI 응답의 JSON 형식이 올바르지 않습니다.'); }
+    }
+
+    function validateResult(data) {
+      const required = ['emotion', 'emoji', 'intensity', 'analysis', 'empathy'];
+      for (const field of required) {
+        if (data[field] === undefined || data[field] === null || data[field] === '')
+          throw new Error('AI 응답에 필수 항목이 누락되었습니다: ' + field);
+      }
+      const n = Number(data.intensity);
+      data.intensity = Math.min(5, Math.max(1, Math.round(isNaN(n) ? 3 : n)));
+      return data;
+    }
+
+    async function analyzeEmotion(text, apiKey) {
+      const systemPrompt = `당신은 사용자의 감정을 깊이 이해하고 공감해주는 AI 다이어리 상담사입니다.
+사용자가 작성한 일기 내용을 읽고 감정을 분석하여 따뜻하게 공감해 주세요.
+
+반드시 아래 JSON 형식으로만 응답하세요. 다른 텍스트는 포함하지 마세요:
+{
+  "emotion": "감정이름 (기쁨/슬픔/분노/불안/피로/설렘/외로움/감사/혼란 중 하나)",
+  "emoji": "이모지 1개",
+  "intensity": 1에서 5 사이의 숫자,
+  "analysis": "감정 분석 한 문장",
+  "empathy": "따뜻한 공감 메시지 2~3문장"
+}`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+      let response;
+      try {
+        response = await fetch(API_ENDPOINT, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'content-type': 'application/json',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model: API_MODEL,
+            max_tokens: 500,
+            system: systemPrompt,
+            messages: [{ role: 'user', content: text }]
+          })
+        });
+      } catch (err) {
+        clearTimeout(timeoutId);
+        if (err.name === 'AbortError') throw new Error('요청 시간이 초과되었습니다 (30초). 다시 시도해 주세요.');
+        const detail = err.message || String(err);
+        if (detail.includes('Failed to fetch') || detail.includes('NetworkError') || detail.includes('CORS')) {
+          throw new Error('CORS/네트워크 오류: file://로 열면 브라우저가 외부 API를 차단합니다.\n아래 방법으로 실행하세요:\n① 터미널: node server.js\n그 후 http://localhost:3000 으로 접속하세요.');
+        }
+        throw new Error('네트워크 오류 (' + detail + ')');
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      if (!response.ok) {
+        let msg = '';
+        try { const b = await response.json(); msg = b.error?.message || JSON.stringify(b); } catch (_) {}
+        if (response.status === 401) throw new Error('인증 실패: API 키를 확인해 주세요. (⚙️ 버튼에서 재설정)');
+        if (response.status === 429) throw new Error('요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+        if (response.status === 400) throw new Error('요청 오류: ' + msg);
+        throw new Error('API 오류 (' + response.status + '): ' + msg);
+      }
+
+      let data;
+      try { data = await response.json(); } catch (_) { throw new Error('API 응답을 파싱할 수 없습니다.'); }
+
+      const content = data.content?.[0]?.text;
+      if (!content) throw new Error('AI로부터 유효한 응답을 받지 못했습니다.');
+
+      return validateResult(parseJsonFromResponse(content));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('dateDisplay').textContent = new Date().toLocaleDateString('ko-KR', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
+      });
+
+      const textarea = document.getElementById('diaryInput');
+      textarea.addEventListener('input', () => {
+        const n = textarea.value.length;
+        const span = document.getElementById('charCount');
+        span.textContent = n;
+        span.classList.toggle('near-limit', n > 400);
+      });
+
+      textarea.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(); }
+      });
+
+      document.getElementById('submitBtn').addEventListener('click', handleSubmit);
+
+      loadEntries();
+
+      if (!getApiKey()) setTimeout(openSettings, 400);
+    });
+
+    async function handleSubmit() {
+      const textarea = document.getElementById('diaryInput');
+      const text = textarea.value.trim();
+
+      if (!text) { showError('오늘의 이야기를 먼저 적어주세요.'); return; }
+      if (text.length < 2) { showError('조금 더 자세히 적어주세요.'); return; }
+
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        showError('Anthropic API 키가 필요합니다. ⚙️ 버튼에서 설정해 주세요.');
+        openSettings();
+        return;
+      }
+
+      setLoading(true);
+      hideError();
+      hideResponse();
+
+      try {
+        const result = await analyzeEmotion(text, apiKey);
+        displayResponse(result);
+        persistEntry(text, result);
+        textarea.value = '';
+        const span = document.getElementById('charCount');
+        span.textContent = '0';
+        span.classList.remove('near-limit');
+        loadEntries();
+      } catch (err) {
+        showError(err.message || 'AI와 연결하는 중 문제가 발생했습니다.');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function displayResponse(result) {
+      document.getElementById('emotionEmoji').textContent = result.emoji || '💭';
+      document.getElementById('emotionLabel').textContent = result.emotion || '';
+      document.getElementById('aiAnalysis').textContent = result.analysis || '';
+      document.getElementById('aiMessage').textContent = result.empathy || '';
+
+      document.getElementById('emotionIntensity')
+        .querySelectorAll('.intensity-dot')
+        .forEach((dot, i) => dot.classList.toggle('filled', i < result.intensity));
+
+      const el = document.getElementById('aiResponse');
+      el.classList.add('show');
+      setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 100);
+    }
+
+    function setLoading(show) {
+      document.getElementById('loading').classList.toggle('show', show);
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = show;
+      btn.textContent = show ? 'AI가 읽고 있어요...' : 'AI에게 마음 전하기 ✉️';
+    }
+
+    function showError(msg) {
+      document.getElementById('errorText').textContent = msg;
+      document.getElementById('errorMessage').classList.add('show');
+    }
+    function hideError() { document.getElementById('errorMessage').classList.remove('show'); }
+    function hideResponse() { document.getElementById('aiResponse').classList.remove('show'); }
+
+    function loadEntries() {
+      const entries = getEntries();
+      const section = document.getElementById('entriesSection');
+      if (!entries.length) { section.classList.remove('show'); return; }
+      section.classList.add('show');
+      document.getElementById('entriesList').innerHTML = entries.map(e => {
+        const d = new Date(e.date).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+        const emoji = e.result?.emoji || '📝';
+        const emotion = e.result?.emotion || '';
+        return `
+          <div class="entry-item">
+            <div class="entry-emoji">${escapeHtml(emoji)}</div>
+            <div class="entry-content">
+              <div class="entry-date">${escapeHtml(d)}</div>
+              <div class="entry-text">${escapeHtml(e.text)}</div>
+            </div>
+            ${emotion ? `<div class="entry-emotion-tag">${escapeHtml(emotion)}</div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    function openSettings() {
+      const key = getApiKey();
+      if (key) document.getElementById('apiKeyInput').value = key;
+      document.getElementById('modalOverlay').classList.add('show');
+      setTimeout(() => document.getElementById('apiKeyInput').focus(), 150);
+    }
+    function closeSettings() { document.getElementById('modalOverlay').classList.remove('show'); }
+    function handleOverlayClick(e) { if (e.target === document.getElementById('modalOverlay')) closeSettings(); }
+
+    function saveApiKey() {
+      const input = document.getElementById('apiKeyInput');
+      const key = input.value.trim();
+      if (!key) { input.classList.add('error'); setTimeout(() => input.classList.remove('error'), 1500); return; }
+      _lsSet(STORAGE_KEY_API, key);
+      closeSettings();
+    }
+  </script>
+</body>
+</html>
